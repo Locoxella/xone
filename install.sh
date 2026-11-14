@@ -83,15 +83,18 @@ if [ "$debug" -eq 1 ]; then
 fi
 
 if dkms install -m xone -v "$version" --force; then
-    # The blacklist should be placed in /usr/local/lib/modprobe.d for kmod 29+
+    # The modprobe config should be placed in /usr/local/lib/modprobe.d for kmod 29+
+    rm -f /etc/modprobe.d/xone-blacklist.conf
     if [ "$dongle_only" -eq 1 ]; then
-        install -D -m 644 install/modprobe-dongle.conf /etc/modprobe.d/xone-blacklist.conf
+        install -D -m 644 install/modprobe-dongle.conf /etc/modprobe.d/xone.conf
     else
-        install -D -m 644 install/modprobe.conf /etc/modprobe.d/xone-blacklist.conf
+        install -D -m 644 install/modprobe.conf /etc/modprobe.d/xone.conf
+        install -D -m 644 install/udev.rules /etc/udev/rules.d/50-xone.rules
 
-        # Avoid conflicts between xpad and xone
-        if lsmod | grep -q '^xpad'; then
-            modprobe -r xpad
+        if [ -x "$(command -v udevadm)" ]; then
+            udevadm control --reload-rules
+            udevadm trigger --subsystem-match=usb --attr-match=bInterfaceClass=ff \
+                --attr-match=bInterfaceSubClass=47 --attr-match=bInterfaceProtocol=d0 || true
         fi
     fi
 
