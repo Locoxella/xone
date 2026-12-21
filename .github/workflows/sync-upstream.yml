@@ -48,8 +48,15 @@ jobs:
           if [ "$(git rev-parse origin/master)" != "$(git rev-parse upstream/${UPSTREAM_BRANCH})" ]; then
             if git merge-base --is-ancestor origin/master "upstream/${UPSTREAM_BRANCH}"; then
               git checkout -B master "upstream/${UPSTREAM_BRANCH}"
-              git push origin master
-              MASTER_STATUS="fast-forwarded (${BEFORE_MASTER} -> ${UPSTREAM_SHA})"
+              if PUSH_ERR=$(git push origin master 2>&1); then
+                MASTER_STATUS="fast-forwarded (${BEFORE_MASTER} -> ${UPSTREAM_SHA})"
+              elif echo "$PUSH_ERR" | grep -q "without \`workflows\` permission"; then
+                MASTER_STATUS="blocked-by-token (upstream changed .github/workflows; manual push required)"
+                echo "::warning title=Master Sync Blocked::${MASTER_STATUS}"
+              else
+                echo "$PUSH_ERR" >&2
+                exit 1
+              fi
             else
               MASTER_STATUS="diverged (skipped fast-forward)"
             fi
